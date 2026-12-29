@@ -25,12 +25,12 @@ CI (`.github/workflows/ci.yml`) aynı backend lint/test komutlarını, frontend 
 
 ## Test Sonuçları
 
-Son çalıştırma (2026-12-23):
+Son çalıştırma (2026-12-30):
 
-- `pytest tests/backend -q` → **74 passed**, 1 Starlette deprecation warning (2026-12-30; güvenlik sıkılaştırma testleriyle 64 → 74)
-- `ruff check src/backend tests scripts` → **All checks passed** (2026-12-30)
+- `pytest tests/backend -q` → **74 passed**, 1 Starlette deprecation warning (güvenlik sıkılaştırma testleriyle 64 → 74)
+- `ruff check src/backend tests scripts` → **All checks passed**
 - `npx tsc --noEmit` → **başarılı**
-- `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/`, `/auth`, `/profile` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
+- `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/`, `/auth`, `/profile` statik üretildi)
 - `npm run test:e2e` → **4 passed** (Playwright/Chromium; keşif rafları/önizleme, oyun/tema/ülke seçici, 503 otomatik retry ve misafir → `/auth` → `/profile` tam kullanıcı yolculuğu)
 - SonarCloud Quality Gate → **OK**; reliability/security/maintainability **1**, duplication **%0.6**, yeni bug/vulnerability **0**
 - PostgreSQL migration testi → eski `media_items` şemasındaki film kaydı korundu; `source`, `external_id`, nullable `tmdb_id` ve `(category, source, external_id)` unique index oluştu; aynı sayısal ID ile dizi kaydı eklendi
