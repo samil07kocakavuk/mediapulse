@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import time
 from dataclasses import dataclass, field
@@ -20,6 +21,7 @@ from .config import Settings, get_settings
 from .db import Analysis as AnalysisRow
 from .db import AnalysisFeedback, UsageEvent, User
 from .dependencies import (
+    client_ip,
     get_http_client,
     get_rate_limiter,
     get_session,
@@ -433,11 +435,7 @@ async def analyze(
     limiter: SlidingWindowLimiter = Depends(get_rate_limiter),
     user: User | None = Depends(get_optional_user),
 ) -> AnalysisResponse:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() or (
-        request.client.host if request.client else "unknown"
-    )
-    allowed, reason = limiter.allow(client_ip)
+    allowed, reason = limiter.allow(client_ip(request))
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -764,7 +762,9 @@ async def admin_usage(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    if not settings.admin_token or x_admin_token != settings.admin_token:
+    if not settings.admin_token or not hmac.compare_digest(
+        (x_admin_token or "").encode("utf-8"), settings.admin_token.encode("utf-8")
+    ):
         raise HTTPException(status_code=401, detail="Yetkisiz.")
 
     today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)

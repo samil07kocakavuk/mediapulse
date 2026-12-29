@@ -27,8 +27,8 @@ CI (`.github/workflows/ci.yml`) aynı backend lint/test komutlarını, frontend 
 
 Son çalıştırma (2026-12-23):
 
-- `pytest tests/backend -q` → **64 passed**, 1 Starlette deprecation warning
-- `ruff check src/backend tests scripts` → **All checks passed**
+- `pytest tests/backend -q` → **74 passed**, 1 Starlette deprecation warning (2026-12-30; güvenlik sıkılaştırma testleriyle 64 → 74)
+- `ruff check src/backend tests scripts` → **All checks passed** (2026-12-30)
 - `npx tsc --noEmit` → **başarılı**
 - `npm run build` → **başarılı** (Next.js 16.4.6, webpack; `/`, `/auth`, `/profile` statik üretildi; Windows SWC native binding uyarısı WASM fallback ile geçildi)
 - `npm run test:e2e` → **4 passed** (Playwright/Chromium; keşif rafları/önizleme, oyun/tema/ülke seçici, 503 otomatik retry ve misafir → `/auth` → `/profile` tam kullanıcı yolculuğu)
@@ -125,6 +125,8 @@ Kapsanan davranışlar:
 50. Bozuk Gemini JSON çıktısında otomatik yeniden denemeyle kurtarma.
 51. Seçili bölgeye (`region`) duyarlı TMDB izleme sağlayıcıları ve seçili dile göre yerelleştirilmiş yaş derecesi fallback metinleri.
 52. Misafir gezintisi → favori tıklamasında `/auth` yönlendirmesi → kayıt sonrası bekleyen favorinin otomatik kaydı ve `/profile` panosu E2E akışı.
+53. Rate limit anahtarı: `X-Forwarded-For` içindeki sahte (istemci tarafından eklenmiş) girişlerin yok sayılması; yalnızca güvenilen proxy’nin yazdığı adresin kullanılması (`TRUSTED_PROXY_HOPS`).
+54. JWT imza anahtarı: production’da boş veya herkesçe bilinen geliştirme varsayılanıyla imzalama yapılmaması; yapılandırılmış anahtarın ve geliştirme varsayılanının korunması.
 
 ## Bilinen Kısıtlar
 
@@ -142,3 +144,6 @@ Kapsanan davranışlar:
 - Gemini model erişimi dalgalı; 3.5 Flash-Lite minimal thinking kullanılıyor.
 - Trakt/TMDB/Steam/YouTube yorum hacmi içeriğe göre değişir; bazı niş içeriklerde 20 yorum bulunamayabilir.
 - Windows’ta Next.js native SWC binary’si yüklenemiyor; build WASM fallback ile başarılı. CI (Linux) native binary kullanacak.
+- PRD’deki “ilk analiz p95 ≤ 20 sn” hedefi otomatik ölçülmüyor; elle yapılan gerçek ölçümlerin çoğu 11–18 sn aralığında, ancak en uzun ölçüm (Dune: Part Two, 21.4 sn) hedefin üzerinde kaldı.
+- IP başına rate limit bellek içinde tutulur; süreç yeniden başladığında sayaçlar sıfırlanır ve çoklu replikada paylaşılmaz. `X-Forwarded-For` yalnızca `TRUSTED_PROXY_HOPS` kadar proxy için dikkate alınır (varsayılan 1).
+- Production’da `AUTH_SECRET_KEY` tanımlı değilse oturumlar süreç başına rastgele anahtarla imzalanır; yeniden başlatmada kullanıcıların tekrar giriş yapması gerekir.

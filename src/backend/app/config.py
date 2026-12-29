@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     daily_analysis_limit: int = 50
     rate_limit_per_hour: int = 60
     rate_limit_per_day: int = 300
+    # Reverse proxies in front of the app that append X-Forwarded-For.
+    # 0 ignores the header entirely (direct exposure).
+    trusted_proxy_hops: int = 1
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

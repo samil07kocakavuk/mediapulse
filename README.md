@@ -104,6 +104,7 @@ cp .env.example .env
 | `GEMINI_WEB_SEARCH_ENABLED` | Google Search grounding kotası varsa `true` |
 | `HLTB_ENABLED` | HowLongToBeat oyun süreleri için `true` |
 | `AUTH_SECRET_KEY` | JWT oturum imzalama anahtarı (üretimde rastgele güçlü değer) |
+| `TRUSTED_PROXY_HOPS` | Uygulamanın önündeki ters proxy sayısı (varsayılan `1`; doğrudan yayında `0`). Rate limit için istemci IP’si buna göre okunur |
 | `GOOGLE_CLIENT_ID` | Google Cloud Console → OAuth 2.0 Client ID (yapıştırıldığında Google ile giriş otomatik aktifleşir) |
 
 Steam arama, detay ve yorum uç noktaları için ayrı anahtar gerekmez; Steam anonim isteklerde daha düşük rate limit uygular.
