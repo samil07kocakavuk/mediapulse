@@ -2,7 +2,8 @@
 
 ## Kullanılan YZ Araçları
 
-- **Kodlama asistanı (bu oturum):** proje iskeleti, FastAPI adapter’ları, testler, kategori desteği ve dokümantasyon.
+- **omp kodlama asistanı:** proje iskeleti, FastAPI adapter’ları, testler, kategori desteği ve dokümantasyon; aşağıdaki günlük kayıtlarının çoğu bu araçla tutuldu.
+- **Google Antigravity, opencode, OpenAI Codex, Claude Code, Gemini ve DeepSeek:** ekip üyelerinin kendi görevlerinde kullandığı kodlama asistanları/modelleri; özellik geliştirme, arayüz düzenlemeleri, hata ayıklama, test yazımı ve doküman güncellemeleri. Claude Code ayrıca teslim öncesi ister uyumluluk denetimi ve doküman tutarlılık düzeltmelerinde kullanıldı.
 - **ChatGPT/Grok plan taslakları:** kullanıcı tarafından sağlanan ilk ürün planları; ekip tarafından elenerek resmi API’li MVP’ye daraltıldı.
 - **Gemini API:** ürünün yorum özetleme katmanı; gerçek anahtarla film, dizi ve oyun analizleri çalıştırıldı.
 
@@ -45,7 +46,7 @@
 - **Prompt özeti:** “Her yorum URL’si için tam bir sentiment etiketi döndür; yüzdeleri hesaplama, sadece etiketle. Spoiler’sız ve spoiler’lı özeti ayrı ver.”
 - **AI çıktısı:** 73/73 yorum etiketlendi; %82 olumlu, %7 kararsız, %8 olumsuz; karar “İzle”; 4+4 tema; spoiler bölümü.
 - **İnsan incelemesi:** Yüzdeler modelin verdiği sayılardan değil, backend’in etiketlerden hesapladığı sayılardan üretildi. Karar eşikleri deterministik.
-- **Sonuç:** 14.4 sn, 15.841 token, ~$0.0165/film; UI’da metre, karar, spoiler toggle ve kaynak oylama çalıştı.
+- **Sonuç:** 14.4 sn, 15.841 token, ~$0.0165/film; UI’da metre, karar, spoiler toggle ve kaynak oylama çalıştı (kaynak bazlı oy sonradan kaldırıldı; yerine analiz başına tek oy geldi, bkz. ADR-05).
 
 ### 2026-11-30 — Film/dizi/oyun ortak medya katmanı
 
@@ -73,6 +74,50 @@
 - **AI çıktısı:** `research_web` adapter’ı; `google_search` aracı, `groundingMetadata.groundingChunks` doğrulaması, `Comment(source="web")`, `web` kaynak etiketi ve opsiyonel `GEMINI_WEB_SEARCH_ENABLED` ayarı.
 - **İnsan incelemesi:** Hem `generateContent` hem `interactions` endpoint’i gerçek anahtarla denendi; ikisi de **429 quota** döndürdü. Bu yüzden özellik varsayılan kapalı; kota açılırsa aynı kod çalışacak. Citation olmayan URL’ler testte eleniyor.
 - **Sonuç:** 42 backend testi geçti; web araştırması analiz akışını bloklamıyor. Mevcut anahtar için ek görüş gelmedi; bu dürüst sınırlama olarak UI/test raporuna yazıldı.
+
+### 2026-11-30 — Zevk eşleşmesi ve izleme sonrası detaylar
+
+- **Araç:** omp kodlama asistanı + Gemini API.
+- **Amaç:** “Bunları sevdiysen izle / bunları sevmediysen izleme” önerileri ve izleme sonrası foreshadowing/küçük detay bölümü eklemek.
+- **Prompt özeti:** “Yorumlardan genel eğilimi çıkar; ayrıca genel bilgiyle benzer yapım eşleşmeleri ve 3-5 küçük detay/foreshadowing üret. Yorumla desteklenen detaylara URL ver, genel bilgiyi ayrı etiketle; URL uydurma.”
+- **AI çıktısı:** `TasteGuidance` ve `RewatchDetail` Pydantic modelleri, prompt v7, kaynak URL doğrulaması ve UI bölümleri.
+- **İnsan incelemesi:** Gerçek Dune: Part Two analizinde 4 zevk eşleşmesi ve birden fazla detay üretildi; yorum kaynaklı detaylar URL ile, genel bilgi detayları `basis="general"` ile ayrıldı. Kaynağı olmayan “comments” detayları elendi.
+- **Sonuç:** Gerçek analiz 21.4 sn / 17.131 token; taste ve rewatch alanları şemadan geçti. Bu bölümler modelin genel bilgisine dayanabileceği için UI’da açıkça etiketlendi.
+
+### 2026-11-30 — Benzerleri tıklanabilir kartlara çevirme
+
+- **Araç:** omp kodlama asistanı.
+- **Amaç:** “Bunu sevdiysen bunlara da şans ver” metnini gerçek posterli, tıklanabilir 4-5 karta dönüştürmek.
+- **Prompt özeti:** Gemini’nin 4-5 benzer başlığını TMDB/Steam üzerinden gerçek kimliğe çöz; eksikse TMDB recommendations kullan; kart tıklaması yeni analiz başlatsın.
+- **AI çıktısı:** `SimilarMedia` şeması, `_resolve_similar`, `TMDBClient.recommendations`, Steam arama candidate limiti ve `similar-row` UI.
+- **İnsan incelemesi:** Film/dizi için model başlığı bulunamazsa TMDB recommendations fallback’i eklendi. Oyunlarda Steam araması AppDetails ile doğrulanıyor; kendisiyle aynı `external_id` eleniyor. Sonuç cache’e yazılıyor.
+- **Sonuç:** 37 test geçti; film için 5, oyun için 3 benzer kayıt resolver testinde doğrulandı. UI’da 4-5 kartlık yatay öneri şeridi var; karta tıklama mevcut `chooseMedia` akışını kullanıyor.
+
+### 2026-11-30 — Gerçek sayfalı katalog
+
+- **Araç:** omp kodlama asistanı.
+- **Amaç:** Katalog sonunun erken gelmesini bitirmek; her kaydırmada 30 yeni kart yüklemek.
+- **Prompt özeti:** “Katalog endpoint’ini offset/limit ile sayfala; film/dizi TMDB sayfaları, oyunlar önce SteamSpy popüler listeleri sonra CheapShark Steam sayfaları; frontend sonsuz kaydırmada yeni sayfa istesin.”
+- **AI çıktısı:** `CatalogPage`, `_CatalogState` TTL cache, TMDB `popular_page`, SteamSpy/CheapShark `catalog_page`, 30’luk frontend fetch ve `+ 30 … daha`.
+- **İnsan incelemesi:** SteamSpy tüm liste endpoint’i ve Steam arama endpoint’i rate-limit verdi; popüler listeler + CheapShark fırsat sayfalarına geçildi. Oyun kapakları 460×215 Steam header görseliyle hizalandı. Donanım/DLC başlıkları ve gelecek tarihli kayıtlar filtreleniyor.
+- **Sonuç:** 42 backend testi geçti; film/dizi sayfaları TMDB’den, oyun sayfaları SteamSpy popüler listeleri + CheapShark fırsat sayfalarından 30’ar kart döndürüyor. Oyun kartları 460×215 header görselleriyle hizalandı.
+
+### 2026-11-30 — İçerik künyesi ve HowLongToBeat
+
+- **Araç:** omp kodlama asistanı + TMDB/Steam/HLTB çağrıları.
+- **Amaç:** Tür, yaş derecesi ve nedenleri, film süresi, dizi sezon/bölüm sayısı, izleme platformları ve oyun bitirme sürelerini analiz sonucuna eklemek.
+- **AI çıktısı:** `MediaFacts` modeli, TMDB release_dates/content_ratings/watch providers entegrasyonu, Steam PEGI/ESRB ve içerik descriptor’ları, HowLongToBeat ana/yan/%100 süreleri, sonuç üstünde künye paneli.
+- **İnsan incelemesi:** Yaş nedenleri TMDB descriptor’larından; yoksa yaş derecesine göre ihtiyatlı bir açıklama üretiliyor. HLTB resmi API değildir ve bazı sorgularda yavaş/erişilemez; timeout ve boş alan fallback’i var.
+- **Sonuç:** 42 backend testi; Dune için 13+, Violence/Threat, 167 dk, TR platformları; Breaking Bad için 18+, 5 sezon/62 bölüm, Netflix; oyunlarda HLTB süreleri.
+
+### 2026-12-14 / 2026-12-18 — Keşif rafları, zengin önizleme ve opsiyonel kullanıcı profili
+
+- **Araç:** Ekip üyelerinin kodlama asistanları (bkz. Kullanılan YZ Araçları).
+- **Amaç:** Misafir erişimini hiç kısıtlamadan bölgesel keşif rafları (`/api/shelves`), filtreli keşif (`/api/discover`), fragman/kadro/künye içeren zengin önizleme (`/api/preview`) ve opsiyonel kullanıcı hesabı (`/auth`, `/profile`) eklemek.
+- **Prompt özeti:** “Misafir kullanıcılar giriş zorunluluğu olmadan tüm keşif ve analizleri kullanabilsin; kayıt/giriş (e-posta/şifre + `GOOGLE_CLIENT_ID` varsa Google OAuth) yapan kullanıcılar favori, sonra izle/oyna, tamamlananlar listelerini, kapatılabilir geçmişi, favori dizilerde yeni bölüm bildirimlerini ve kişisel öneri raflarını yönetebilsin.”
+- **AI çıktısı:** `users`, `user_media_entries`, `user_history` ve `cached_payloads` tabloları; `token_version` destekli HMAC-SHA256 JWT + PBKDF2 kimlik doğrulaması; `/api/auth/*`, `/api/profile/*` ve bölgesel Watchmode/TMDB keşif uçları; `/auth` ve `/profile` Next.js sayfaları; misafir → kayıt → bekleyen favoriyi otomatik kaydetme akışı ve Playwright E2E testi.
+- **İnsan incelemesi:** Şifre değişiminde eski oturumların düşmesi için `token_version` kontrolü, auth uçlarına ayrı rate limit ve KVKK/gizlilik bildirimlerinin opsiyonel hesap verileriyle uyumu doğrulandı.
+- **Sonuç:** 64 backend testi ve 4 Playwright E2E testiyle tüm misafir ve kayıtlı kullanıcı akışları koruma altına alındı.
 
 ## YZ Hataları ve İnsan Müdahalesi
 
@@ -152,52 +197,3 @@
 - **İnsan incelemesi:** Çok dilli arayüz ve ülke seçiciyle yapılan denemelerde İngilizce analizde Türkçe yaş açıklaması ve bölge uyumsuzluğu fark edildi; ayrıca bozuk JSON durumunun tek seferlik yeniden denemeyle kurtarılabileceği belirlendi.
 - **Düzeltme:** Yaş fallback açıklamaları desteklenen dillere yerelleştirildi, aktif bölge (`region`) frontend’den `POST /api/analyses` ve TMDB künye sorgularına geçirildi; `analysis.summarize` katmanına bozuk JSON için otomatik retry eklendi. Ayrıca alt bilgi KVKK/gizlilik metinleri opsiyonel kullanıcı hesabıyla uyumlu hale getirildi.
 - **Doğrulama:** Yeni birim/adapter testleri (`test_summarize_retries_and_recovers_from_invalid_json`, `test_tmdb_facts_respects_selected_region_and_localized_age_fallback`) eklendi; toplam backend test sayısı 64’e çıktı.
-
-
-### 2026-11-30 — Zevk eşleşmesi ve izleme sonrası detaylar
-
-- **Araç:** omp kodlama asistanı + Gemini API.
-- **Amaç:** “Bunları sevdiysen izle / bunları sevmediysen izleme” önerileri ve izleme sonrası foreshadowing/küçük detay bölümü eklemek.
-- **Prompt özeti:** “Yorumlardan genel eğilimi çıkar; ayrıca genel bilgiyle benzer yapım eşleşmeleri ve 3-5 küçük detay/foreshadowing üret. Yorumla desteklenen detaylara URL ver, genel bilgiyi ayrı etiketle; URL uydurma.”
-- **AI çıktısı:** `TasteGuidance` ve `RewatchDetail` Pydantic modelleri, prompt v7, kaynak URL doğrulaması ve UI bölümleri.
-- **İnsan incelemesi:** Gerçek Dune: Part Two analizinde 4 zevk eşleşmesi ve birden fazla detay üretildi; yorum kaynaklı detaylar URL ile, genel bilgi detayları `basis="general"` ile ayrıldı. Kaynağı olmayan “comments” detayları elendi.
-- **Sonuç:** Gerçek analiz 21.4 sn / 17.131 token; taste ve rewatch alanları şemadan geçti. Bu bölümler modelin genel bilgisine dayanabileceği için UI’da açıkça etiketlendi.
-
-
-### 2026-11-30 — Benzerleri tıklanabilir kartlara çevirme
-
-- **Araç:** omp kodlama asistanı.
-- **Amaç:** “Bunu sevdiysen bunlara da şans ver” metnini gerçek posterli, tıklanabilir 4-5 karta dönüştürmek.
-- **Prompt özeti:** Gemini’nin 4-5 benzer başlığını TMDB/Steam üzerinden gerçek kimliğe çöz; eksikse TMDB recommendations kullan; kart tıklaması yeni analiz başlatsın.
-- **AI çıktısı:** `SimilarMedia` şeması, `_resolve_similar`, `TMDBClient.recommendations`, Steam arama candidate limiti ve `similar-row` UI.
-- **İnsan incelemesi:** Film/dizi için model başlığı bulunamazsa TMDB recommendations fallback’i eklendi. Oyunlarda Steam araması AppDetails ile doğrulanıyor; kendisiyle aynı `external_id` eleniyor. Sonuç cache’e yazılıyor.
-- **Sonuç:** 37 test geçti; film için 5, oyun için 3 benzer kayıt resolver testinde doğrulandı. UI’da 4-5 kartlık yatay öneri şeridi var; karta tıklama mevcut `chooseMedia` akışını kullanıyor.
-
-
-### 2026-11-30 — Gerçek sayfalı katalog
-
-- **Araç:** omp kodlama asistanı.
-- **Amaç:** Katalog sonunun erken gelmesini bitirmek; her kaydırmada 30 yeni kart yüklemek.
-- **Prompt özeti:** “Katalog endpoint’ini offset/limit ile sayfala; film/dizi TMDB sayfaları, oyunlar önce SteamSpy popüler listeleri sonra CheapShark Steam sayfaları; frontend sonsuz kaydırmada yeni sayfa istesin.”
-- **AI çıktısı:** `CatalogPage`, `_CatalogState` TTL cache, TMDB `popular_page`, SteamSpy/CheapShark `catalog_page`, 30’luk frontend fetch ve `+ 30 … daha`.
-- **İnsan incelemesi:** SteamSpy tüm liste endpoint’i ve Steam arama endpoint’i rate-limit verdi; popüler listeler + CheapShark fırsat sayfalarına geçildi. Oyun kapakları 460×215 Steam header görseliyle hizalandı. Donanım/DLC başlıkları ve gelecek tarihli kayıtlar filtreleniyor.
-- **Sonuç:** 42 backend testi geçti; film/dizi sayfaları TMDB’den, oyun sayfaları SteamSpy popüler listeleri + CheapShark fırsat sayfalarından 30’ar kart döndürüyor. Oyun kartları 460×215 header görselleriyle hizalandı.
-
-
-### 2026-11-30 — İçerik künyesi ve HowLongToBeat
-
-- **Araç:** omp kodlama asistanı + TMDB/Steam/HLTB çağrıları.
-- **Amaç:** Tür, yaş derecesi ve nedenleri, film süresi, dizi sezon/bölüm sayısı, izleme platformları ve oyun bitirme sürelerini analiz sonucuna eklemek.
-- **AI çıktısı:** `MediaFacts` modeli, TMDB release_dates/content_ratings/watch providers entegrasyonu, Steam PEGI/ESRB ve içerik descriptor’ları, HowLongToBeat ana/yan/%100 süreleri, sonuç üstünde künye paneli.
-- **İnsan incelemesi:** Yaş nedenleri TMDB descriptor’larından; yoksa yaş derecesine göre ihtiyatlı bir açıklama üretiliyor. HLTB resmi API değildir ve bazı sorgularda yavaş/erişilemez; timeout ve boş alan fallback’i var.
-- **Sonuç:** 42 backend testi; Dune için 13+, Violence/Threat, 167 dk, TR platformları; Breaking Bad için 18+, 5 sezon/62 bölüm, Netflix; oyunlarda HLTB süreleri.
-
-
-### 2026-12-14 / 2026-12-18 — Keşif rafları, zengin önizleme ve opsiyonel kullanıcı profili
-
-- **Araç:** Kodlama asistanı.
-- **Amaç:** Misafir erişimini hiç kısıtlamadan bölgesel keşif rafları (`/api/shelves`), filtreli keşif (`/api/discover`), fragman/kadro/künye içeren zengin önizleme (`/api/preview`) ve opsiyonel kullanıcı hesabı (`/auth`, `/profile`) eklemek.
-- **Prompt özeti:** “Misafir kullanıcılar giriş zorunluluğu olmadan tüm keşif ve analizleri kullanabilsin; kayıt/giriş (e-posta/şifre + `GOOGLE_CLIENT_ID` varsa Google OAuth) yapan kullanıcılar favori, sonra izle/oyna, tamamlananlar listelerini, kapatılabilir geçmişi, favori dizilerde yeni bölüm bildirimlerini ve kişisel öneri raflarını yönetebilsin.”
-- **AI çıktısı:** `users`, `user_media_entries`, `user_history` ve `cached_payloads` tabloları; `token_version` destekli HMAC-SHA256 JWT + PBKDF2 kimlik doğrulaması; `/api/auth/*`, `/api/profile/*` ve bölgesel Watchmode/TMDB keşif uçları; `/auth` ve `/profile` Next.js sayfaları; misafir → kayıt → bekleyen favoriyi otomatik kaydetme akışı ve Playwright E2E testi.
-- **İnsan incelemesi:** Şifre değişiminde eski oturumların düşmesi için `token_version` kontrolü, auth uçlarına ayrı rate limit ve KVKK/gizlilik bildirimlerinin opsiyonel hesap verileriyle uyumu doğrulandı.
-- **Sonuç:** 64 backend testi ve 4 Playwright E2E testiyle tüm misafir ve kayıtlı kullanıcı akışları koruma altına alındı.

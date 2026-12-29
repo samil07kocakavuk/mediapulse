@@ -6,18 +6,22 @@
 - **Adapter testleri:** TMDB film ve dizi arama/review/popular; Trakt film ve show yorumları; kategoriye duyarlı YouTube sorgusu; SteamSpy başlık + geliştirici/yayıncı araması, resmi StoreBrowse detay/fragman, featured katalog ve `GetAppReviews` yorumları; Gemini grounded web araştırması. Tümü `httpx.MockTransport` ile taklit edildi; testlerde gerçek ağ çağrısı yapılmaz.
 - **Veritabanı testleri:** SQLite in-memory üzerinde film/dizi/oyun kimliklerinin ayrışması, cache round-trip ve TTL. Ayrıca eski PostgreSQL şemasından yeni şemaya idempotent migration ayrı bir veritabanında çalıştırıldı.
 - **API entegrasyon testleri:** FastAPI uygulaması SQLite ve mock’lu dış API’lerle çalıştırıldı. Film akışı; ayrıca katalog, keşif rafları (`/api/shelves`), filtreli keşif (`/api/discover`), kişi/stüdyo önerileri (`/api/suggest`), dizi + oyun arama, oyun önizlemesi (fragman, PEGI, geliştirici/yayıncı, HLTB), analiz, oyun kaynakları, cache hit, opsiyonel JWT/Google OAuth kullanıcı hesabı (`/api/auth/*`), kişisel kütüphane/geçmiş (`/api/profile/*`), dizi yeni bölüm takibi ve kişisel öneri rafları doğrulandı.
-- **Lint/typecheck:** Ruff (`E`, `F`, `I`); frontend `tsc --noEmit`.
+- **Lint/typecheck:** Backend için Ruff (`E`, `F`, `I`); frontend için TypeScript tip kontrolü (`tsc --noEmit`; CI’da `next build` adımının parçası olarak çalışır).
 - **Frontend E2E:** Playwright/Chromium; keşif rafları, zengin önizleme ve sıfır kaynak URL sızıntısı, oyun/tema/ülke seçici, geçici `503` hatasında otomatik yeniden deneme ve misafir gezintisinden `/auth` kayıt → `/profile` kütüphane/bölüm takibi/öneri panosuna geçiş akışı mock API ile doğrulanır.
 - **Gerçek API smoke:** TMDB TV, Trakt show, Steam Store/Web API, YouTube ve Gemini gerçek anahtarlarla çalıştırıldı. CI’da ücretli dış API çağrısı yapılmaz.
 - **UI smoke:** Playwright/Chromium ile kategori switch kataloğu, 30→60 sayfalama, posterli arama, karttan otomatik analiz, tek analiz oyu, kaynak metni olmaması ve kategoriye özel karar etiketleri doğrulandı. E2E testleri API’yi route mock ile çalıştırır; gerçek dış API çağrısı yapmaz.
 
 ## Çalıştırma Komutları
 
+Sanal ortam etkinken (Windows: `.venv\Scripts\activate`, Linux/macOS: `source .venv/bin/activate`) depo kökünden:
+
 ```bash
-./.venv/Scripts/python.exe -m pytest tests/backend -q
-./.venv/Scripts/python.exe -m ruff check src/backend tests scripts
+python -m pytest tests/backend -q
+python -m ruff check src/backend tests scripts
 cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 ```
+
+CI (`.github/workflows/ci.yml`) aynı backend lint/test komutlarını, frontend build + Playwright E2E adımlarını ve Docker image smoke testini her push/PR’da çalıştırır.
 
 ## Test Sonuçları
 
