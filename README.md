@@ -38,7 +38,7 @@ Ayrıntılar: [PRD](docs/01_PRD.md), [Mimari](docs/02_ARCHITECTURE.md), [AI Çal
 - Veritabanı: PostgreSQL
 - LLM: Google Gemini (Flash)
 - Veri kaynakları: TMDB, Trakt, Steam Store/Web API, YouTube Data API
-- Altyapı: Docker, Docker Compose, GitHub Actions
+- Altyapı: Docker, Docker Compose, GitHub Actions; canlıda Coolify + Neon PostgreSQL
 
 ## Tek Komutla Çalıştırma
 
@@ -83,9 +83,9 @@ Bu image bu makinede **~72 saniyede** build edildi; Compose’un çift image bui
 - `http://localhost:8000`
 - `http://localhost:8000/health`
 
-`SUBMISSION`/demo ve gerçek deploy için üç servisli Compose akışı kullanılabilir.
+Canlı ortam bu tek image’ı harici PostgreSQL `DATABASE_URL` ile kullanır (bkz. [Canlı Erişim](#canlı-erişim)); üç servisli Compose akışı yerel geliştirme içindir.
 
-## Kurulum
+## Kurulum ve Çalıştırma
 
 Ön koşullar: Python 3.13, Node.js 22+, Docker (opsiyonel).
 
@@ -118,9 +118,10 @@ DATABASE_URL=sqlite+aiosqlite:///./dev.db
 
 ```bash
 python -m venv .venv
-./.venv/Scripts/python.exe -m pip install -r src/backend/requirements-dev.txt
-./.venv/Scripts/python.exe scripts/init_db.py
-./.venv/Scripts/python.exe -m uvicorn src.backend.app.main:app --reload --port 8000
+# Windows: .venv\Scripts\activate   |   Linux/macOS: source .venv/bin/activate
+python -m pip install -r src/backend/requirements-dev.txt
+python scripts/init_db.py
+python -m uvicorn src.backend.app.main:app --reload --port 8000
 ```
 
 `http://localhost:8000/health` ve `http://localhost:8000/docs` açılmalı.
@@ -147,9 +148,11 @@ Frontend `http://localhost:3000`, backend `http://localhost:8000`.
 
 ## Test ve Lint
 
+Sanal ortam etkinken depo kökünden:
+
 ```bash
-./.venv/Scripts/python.exe -m pytest tests/backend -q
-./.venv/Scripts/python.exe -m ruff check src/backend tests scripts
+python -m pytest tests/backend -q
+python -m ruff check src/backend tests scripts
 cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e
 ```
 
@@ -212,6 +215,7 @@ Analiz isteği:
 
 - Canlı uygulama: https://mediapulse.samilk.dev
 - Health: https://mediapulse.samilk.dev/health
+- Barındırma: kök `Dockerfile`’ın ürettiği tek image, Oracle Cloud üzerindeki bir sunucuda Coolify ile yayınlanır; veritabanı Neon PostgreSQL’dir (`DATABASE_URL` deploy secret olarak verilir).
 
 ## Ekip
 

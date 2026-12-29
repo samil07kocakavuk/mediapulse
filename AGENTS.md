@@ -7,9 +7,9 @@
 5. API anahtarları yalnızca `.env` / deploy secret olarak tutulur; koda, frontend’e veya Git’e yazılmaz. Commit öncesi `git diff` ve secret taraması yapılır.
 6. Tüm backend kodu `src/backend/`, frontend kodu `src/frontend/`, testler `tests/` ve `src/frontend/tests/` altında kalır.
 7. Her yeni adapter veya iş kuralı için `httpx.MockTransport`/SQLite kullanan test yazılır; CI’da ücretli dış API çağrısı yapılmaz. Frontend kritik akışı Playwright E2E ile korunur.
-8. Değişiklikten sonra şu komutlar çalıştırılır:
-   - `./.venv/Scripts/python.exe -m pytest tests/backend -q`
-   - `./.venv/Scripts/python.exe -m ruff check src/backend tests scripts`
+8. Değişiklikten sonra şu komutlar çalıştırılır (sanal ortam etkinken, depo kökünden):
+   - `python -m pytest tests/backend -q`
+   - `python -m ruff check src/backend tests scripts`
    - `cd src/frontend && npx tsc --noEmit && npm run build && npm run test:e2e`
 9. Katalog kuralları: yalnızca yayınlanmış içerik; gelecek çıkışlı/`coming_soon`, DLC, donanım ve abonelik kayıtları elenir. Katalog `offset/limit` ile 30’ar kart sayfalanır; oyunlar popülerlik sırasıyla başlar.
 10. UI kuralları: kategori switch’i tek grid’i değiştirir; kaynak URL’leri gösterilmez; analiz başına tek “Faydalı / Faydalı değil” oyu bulunur; AI çalışırken spinner görünür.

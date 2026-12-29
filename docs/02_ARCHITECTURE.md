@@ -297,7 +297,7 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 
 - **Bağlam:** Ekip hem modern bir arayüz hem de test edilebilir bir backend istiyor; AI/veri işlemleri Python ekosisteminde daha rahat.
 - **Değerlendirilen seçenekler:** Tek monolit (Next.js API routes), ayrı Next.js + FastAPI.
-- **Karar:** Frontend Next.js/TypeScript, backend Python/FastAPI; ayrı container’lar.
+- **Karar:** Frontend Next.js/TypeScript, backend Python/FastAPI; geliştirme ortamında (Docker Compose) ayrı container’lar. Dağıtım paketlemesi için bkz. ADR-13.
 - **Gerekçe/Sonuç:** Sorumluluklar ayrılır, backend bağımsız test edilir, Docker/CI netleşir. Bedeli iki servis ve CORS/auth yönetimidir.
 
 ### ADR-05: Anonim analiz oylama
@@ -358,3 +358,11 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 - **Değerlendirilen seçenekler:** Zorunlu üyelik duvarı; yalnızca tarayıcı `localStorage` listeleri; misafir erişimini koruyan opsiyonel HMAC-SHA256 JWT (`token_version` destekli) + PBKDF2 şifre özeti ve Google OAuth doğrulaması.
 - **Karar:** Tüm keşif, önizleme, analiz ve faydalılık oylaması uçları anonim erişime açık bırakılır (`get_optional_user`); `/api/auth/*` ve `/api/profile/*` uçları ile opsiyonel hesap, `user_media_entries` ve isteğe bağlı kapatılabilen `user_history` tabloları eklenir. Şifre değişiminde `users.token_version` artırılarak eski JWT’ler geçersiz kılınır.
 - **Gerekçe/Sonuç:** İlk kez gelen ziyaretçi kayıt engeline takılmazken, hesap açan kullanıcı cihazlar arası senkron kütüphane, dizi bölüm takibi ve kişiselleştirilmiş öneri rafları kazanır. Harici auth servisi bağımlılığı yoktur; `GOOGLE_CLIENT_ID` tanımlandığında Google ile tek tık giriş otomatik aktifleşir.
+
+
+### ADR-13: Dağıtım için tek image (statik frontend + FastAPI)
+
+- **Bağlam:** Üç servisli Compose yığını (PostgreSQL + backend + frontend) geliştirme için uygun; ancak tek port ve tek container bekleyen barındırma ortamlarında iki ayrı web servisi, CORS ayarı ve iki ayrı build maliyet ve hata yüzeyi yaratıyor.
+- **Değerlendirilen seçenekler:** Compose yığınını olduğu gibi yayınlamak; frontend ve backend’i ayrı platformlara dağıtmak; frontend’i statik export edip FastAPI’den servis eden tek image.
+- **Karar:** Kök `Dockerfile`’ın varsayılan (`standalone`) hedefi Next.js’i `NEXT_OUTPUT_EXPORT=1` ile statik export eder ve çıktıyı FastAPI `StaticFiles` üzerinden aynı porttan sunar. `scripts/start_single.sh` harici bir `DATABASE_URL` (ör. yönetilen PostgreSQL) verilmişse onu korur; verilmemişse veya yerel/compose varsayılanını gösteriyorsa `/data` altındaki SQLite’a düşer. Compose geliştirme akışı aynı Dockerfile’ın `backend` hedefini kullanmaya devam eder.
+- **Gerekçe/Sonuç:** Tek container, tek port ve aynı origin (CORS gerekmez); CI’daki Docker smoke testi bu image’ı build edip `/health` ile doğrular. Bedeli: frontend yalnızca statik sayfalardan oluşmak zorundadır (SSR/route handler yok) ve SQLite fallback’i tek replika ile sınırlıdır; kalıcı ve çok replikalı kullanım için harici PostgreSQL gerekir. Canlı ortam bu image’ı Oracle Cloud üzerindeki bir sunucuda Coolify ile çalıştırır ve veritabanı olarak Neon PostgreSQL kullanır.

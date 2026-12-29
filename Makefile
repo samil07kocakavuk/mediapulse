@@ -16,8 +16,8 @@ health:
 	curl -fsS http://localhost:8000/health
 
 test:
-	./.venv/Scripts/python.exe -m pytest tests/backend -q
+	python -m pytest tests/backend -q
 	cd src/frontend && npx tsc --noEmit && npm run test:e2e
 
 lint:
-	./.venv/Scripts/python.exe -m ruff check src/backend tests scripts
+	python -m ruff check src/backend tests scripts
