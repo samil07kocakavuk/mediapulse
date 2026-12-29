@@ -197,3 +197,10 @@
 - **İnsan incelemesi:** Çok dilli arayüz ve ülke seçiciyle yapılan denemelerde İngilizce analizde Türkçe yaş açıklaması ve bölge uyumsuzluğu fark edildi; ayrıca bozuk JSON durumunun tek seferlik yeniden denemeyle kurtarılabileceği belirlendi.
 - **Düzeltme:** Yaş fallback açıklamaları desteklenen dillere yerelleştirildi, aktif bölge (`region`) frontend’den `POST /api/analyses` ve TMDB künye sorgularına geçirildi; `analysis.summarize` katmanına bozuk JSON için otomatik retry eklendi. Ayrıca alt bilgi KVKK/gizlilik metinleri opsiyonel kullanıcı hesabıyla uyumlu hale getirildi.
 - **Doğrulama:** Yeni birim/adapter testleri (`test_summarize_retries_and_recovers_from_invalid_json`, `test_tmdb_facts_respects_selected_region_and_localized_age_fallback`) eklendi; toplam backend test sayısı 64’e çıktı.
+
+### 12. Hiç tetiklenmeyen production anahtar kontrolü ve sahte `X-Forwarded-For`
+
+- **YZ hatası:** YZ’nin yazdığı `_secret_bytes` “production’da `AUTH_SECRET_KEY` boşsa hata ver” kontrolü içeriyordu; ancak aynı YZ `config.py` içinde bu alana dolu bir geliştirme varsayılanı verdiği için kontrol hiçbir zaman çalışmıyordu. Ayrıca rate limit anahtarı `X-Forwarded-For` başlığının ilk (istemcinin yazabildiği) girişinden alınıyordu; başlığı değiştiren bir istemci her istekte yeni bir limit kovası açabiliyordu.
+- **İnsan incelemesi:** Teslim öncesi Claude Code ile yapılan kod denetiminde iki bulgu raporlandı; ekip, canlı ortamı bozmayacak bir çözüm şartı koydu (anahtar eksikse 500 dönmek yerine oturumların çalışmaya devam etmesi; tek proxy’li mevcut kurulumda davranışın değişmemesi).
+- **Düzeltme:** Production’da boş veya herkesçe bilinen varsayılan anahtar yerine süreç başına rastgele imza anahtarı kullanılıyor ve hata loglanıyor. İstemci adresi `resolve_client_ip` ile, yalnızca güvenilen proxy’nin eklediği girişten okunuyor (`TRUSTED_PROXY_HOPS`, varsayılan 1). Admin token karşılaştırması sabit zamanlı `hmac.compare_digest` yapıldı.
+- **Doğrulama:** `tests/backend/test_security_hardening.py` (10 yeni test); toplam backend test sayısı 74’e çıktı, `ruff check` temiz.

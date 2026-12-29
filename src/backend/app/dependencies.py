@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from functools import lru_cache
 
 import httpx
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
@@ -70,3 +70,28 @@ def get_watchmode_client(
 def get_rate_limiter() -> SlidingWindowLimiter:
     settings = get_settings()
     return SlidingWindowLimiter(settings.rate_limit_per_hour, settings.rate_limit_per_day)
+
+
+def resolve_client_ip(request: Request, trusted_proxy_hops: int) -> str:
+    """Return the client address used as the rate-limit key.
+
+    Each trusted reverse proxy appends the address it received the request
+    from to ``X-Forwarded-For``; anything further left is client-supplied and
+    can be forged. Only the entry written by the outermost trusted proxy is
+    used, so a spoofed header cannot mint fresh rate-limit buckets.
+    """
+    direct = request.client.host if request.client and request.client.host else "unknown"
+    if trusted_proxy_hops <= 0:
+        return direct
+    forwarded = [
+        part.strip()
+        for part in request.headers.get("x-forwarded-for", "").split(",")
+        if part.strip()
+    ]
+    if not forwarded:
+        return direct
+    return forwarded[-min(trusted_proxy_hops, len(forwarded))]
+
+
+def client_ip(request: Request) -> str:
+    return resolve_client_ip(request, get_settings().trusted_proxy_hops)

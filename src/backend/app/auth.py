@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -19,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db import User
-from .dependencies import get_http_client, get_rate_limiter, get_session
+from .dependencies import client_ip, get_http_client, get_rate_limiter, get_session
 from .services.limits import SlidingWindowLimiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -30,6 +31,11 @@ SupportedLanguage = Literal["tr", "en", "zh", "hi", "es", "ar"]
 _EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 _PBKDF2_ITERATIONS = 600_000
 _GOOGLE_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
+# Publicly known development default; never acceptable as a production signing key.
+_DEV_SECRET = "mediapulse-dev-secret-change-in-prod"
+_ephemeral_secret: bytes | None = None
+
+logger = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
@@ -78,15 +84,25 @@ def verify_password(password: str, stored_hash: str | None) -> bool:
 
 
 def _secret_bytes(settings: Settings) -> bytes:
+    """Return the JWT signing key.
+
+    In production an unset key or the public development default would let
+    anyone forge tokens, so a random per-process key is used instead: sessions
+    stay unforgeable and simply expire on restart until AUTH_SECRET_KEY is set.
+    """
+    global _ephemeral_secret
     secret = settings.auth_secret_key.strip()
-    if not secret:
-        if settings.app_env.lower() == "production":
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="AUTH_SECRET_KEY yapılandırılmamış.",
-            )
-        secret = "mediapulse-dev-secret-change-in-prod"
-    return secret.encode("utf-8")
+    if secret and secret != _DEV_SECRET:
+        return secret.encode("utf-8")
+    if settings.app_env.lower() != "production":
+        return _DEV_SECRET.encode("utf-8")
+    if _ephemeral_secret is None:
+        _ephemeral_secret = secrets.token_bytes(32)
+        logger.error(
+            "AUTH_SECRET_KEY is unset or the development default in production; "
+            "using a random per-process signing key. Sessions will not survive a restart."
+        )
+    return _ephemeral_secret
 
 
 def create_access_token(
@@ -213,17 +229,8 @@ async def get_optional_user(
     return await _resolve_user_from_token(token, session, settings)
 
 
-def _client_ip(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client and request.client.host:
-        return request.client.host
-    return "unknown"
-
-
 def _enforce_auth_limit(request: Request, limiter: SlidingWindowLimiter) -> None:
-    allowed, bucket = limiter.allow(f"auth:{_client_ip(request)}")
+    allowed, bucket = limiter.allow(f"auth:{client_ip(request)}")
     if not allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
