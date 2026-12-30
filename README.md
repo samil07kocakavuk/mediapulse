@@ -225,5 +225,5 @@ Analiz isteği:
 | İsmail Şamil Kocakavuk | `@samil07kocakavuk` | Backend, DevOps & Deployment |
 | Engin Kılıç | `@EnginKilic16` | PRD, Architecture, QA & Docs |
 | Mehmet Emir Ersoy | `@emirersoyy` | Frontend & i18n |
-| Ahmet Can Yıldız | `@AhmetCanYildiz` | Auth, Profile & Personalization |
+| Ahmet Can Yildiz | `@AhmetCanYildiz` | Auth, Profile & Personalization |
 | Emre Durmuş | `@yaniych` | Frontend Architecture & Discovery |
