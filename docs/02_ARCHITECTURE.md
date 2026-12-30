@@ -161,13 +161,13 @@ Cache anahtarı: `media_item_id + language + prompt_version + model`. `status = 
 | Method | Endpoint | Amaç | Başarı | Önemli hatalar |
 |---|---|---|---|---|
 | GET | `/health` | Servis ve DB durumu | `200 {"status":"ok","db":"ok"}` | `503` DB yok |
-| GET | `/api/catalog?category=&offset=&limit=` | Sayfalı popüler katalog | `200 {category,items,next_offset,has_more}` | `400` geçersiz sayfa, `502` kaynak hatası |
+| GET | `/api/catalog?category=&offset=&limit=` | Sayfalı popüler katalog | `200 {category,items,next_offset,has_more}` | `422` geçersiz sayfalama parametreleri, `502` kaynak hatası |
 | GET | `/api/shelves?category=&language=&region=` | Bölgesel/dile duyarlı ana sayfa rafları | `200 {shelves:[{id,title,subtitle,items}]}` | `502` kaynak hatası |
-| GET | `/api/suggest?category=&q=` | Kişi/stüdyo arama önerileri | `200 {media,people,studios}` | `400` boş sorgu |
-| GET | `/api/discover?category=&...` | Filtreli, sayfalı keşif akışı | `200 {category,items,next_offset,has_more}` | `400` geçersiz filtre, `502` kaynak hatası |
+| GET | `/api/suggest?category=&q=` | Kişi/stüdyo arama önerileri | `200 {media,people,studios}` | `422` eksik veya 2–100 karakter sınırı dışında kalan `q` |
+| GET | `/api/discover?category=&...` | Filtreli, sayfalı keşif akışı | `200 {category,items,next_offset,has_more}` | `422` parametre doğrulama hatası, `502` kaynak hatası |
 | GET | `/api/preview/{category}/{external_id}` | Analiz öncesi zengin önizleme | `200 {media,facts,cast,recommended,...}` | `404` medya/kaynak yok, `502` kaynak hatası |
-| GET | `/api/search?category=movie\|series\|game&q=&year=` | TMDB film/dizi veya Steam oyun/geliştirici/yayıncı arama | `200 [{category,source,external_id,title,release_date,image_url}]` | `400` boş/geçersiz sorgu, `502` kaynak hatası |
-| POST | `/api/analyses` | Seçilen medya için analiz başlat/döndür | `200 {analysis_id,cached,result}` | `400` geçersiz istek, `404` medya yok, `422` yetersiz yorum, `429` limit, `503` bütçe/API yok |
+| GET | `/api/search?category=movie\|series\|game&q=&year=` | TMDB film/dizi veya Steam oyun/geliştirici/yayıncı arama | `200 [{category,source,external_id,title,release_date,image_url}]` | `422` boş veya eksik `q`, 120 karakteri aşan sorgu ya da geçersiz kategori/yıl, `502` kaynak hatası |
+| POST | `/api/analyses` | Seçilen medya için analiz başlat/döndür | `200 {analysis_id,cached,result}` | `404` medya yok, `422` istek doğrulama hatası veya yetersiz yorum, `429` limit, `503` bütçe/API yok |
 | GET | `/api/analyses/{id}` | Analiz sonucu | `200 {result}` | `404` bulunamadı |
 | GET | `/api/analyses?limit=&offset=` | Son analizler | `200 [{id,title,sentiment,created_at}]` | `400` geçersiz limit |
 | POST | `/api/analysis-feedback` | Analize tek anonim oy | `200 {up,down}` | `400` geçersiz oy, `404` analiz yok |
